@@ -29,6 +29,7 @@ final class MainThreadAnimationLayer: CALayer, RootAnimationLayer {
     layerTextProvider = LayerTextProvider(textProvider: textProvider)
     layerFontProvider = LayerFontProvider(fontProvider: fontProvider)
     animationLayers = []
+    framerate = animation.framerate
     self.logger = logger
     super.init()
     masksToBounds = maskAnimationToBounds
@@ -93,6 +94,7 @@ final class MainThreadAnimationLayer: CALayer, RootAnimationLayer {
     layerImageProvider = LayerImageProvider(imageProvider: BlankImageProvider(), assets: nil)
     layerTextProvider = LayerTextProvider(textProvider: DefaultTextProvider())
     layerFontProvider = LayerFontProvider(fontProvider: DefaultFontProvider())
+    framerate = typedLayer.framerate
     logger = typedLayer.logger
     super.init(layer: layer)
 
@@ -121,6 +123,11 @@ final class MainThreadAnimationLayer: CALayer, RootAnimationLayer {
       let animation = CABasicAnimation(keyPath: event)
       animation.timingFunction = CAMediaTimingFunction(name: CAMediaTimingFunctionName.linear)
       animation.fromValue = presentation()?.currentFrame
+      if #available(iOS 15.0, tvOS 15.0, macOS 12.0, *) {
+        animation.preferredFrameRateRange = LottieAnimationLayer.preferredFrameRateRange(
+          for: framerate,
+          respectAnimationFrameRate: respectAnimationFrameRate)
+      }
       return animation
     }
     return super.action(forKey: event)
@@ -298,6 +305,7 @@ final class MainThreadAnimationLayer: CALayer, RootAnimationLayer {
 
   // MARK: Fileprivate
 
+  fileprivate let framerate: Double
   fileprivate let layerImageProvider: LayerImageProvider
   fileprivate let layerTextProvider: LayerTextProvider
   fileprivate let layerFontProvider: LayerFontProvider

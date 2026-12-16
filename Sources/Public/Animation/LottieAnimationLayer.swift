@@ -681,6 +681,9 @@ public class LottieAnimationLayer: CALayer {
   public var respectAnimationFrameRate = false {
     didSet {
       rootAnimationLayer?.respectAnimationFrameRate = respectAnimationFrameRate
+      if respectAnimationFrameRate != oldValue {
+        updateInFlightAnimation()
+      }
     }
   }
 
@@ -910,6 +913,25 @@ public class LottieAnimationLayer: CALayer {
 
   // MARK: Internal
 
+  @available(iOS 15.0, tvOS 15.0, macOS 12.0, *)
+  static func preferredFrameRateRange(
+    for framerate: Double,
+    respectAnimationFrameRate: Bool)
+    -> CAFrameRateRange
+  {
+    guard framerate.isFinite, framerate > 0 else {
+      return .default
+    }
+
+    if respectAnimationFrameRate {
+      let rate = Float(min(max(framerate, 1), 120))
+      return CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+    }
+
+    let minimum = Float(min(max(framerate, 30), 60))
+    return CAFrameRateRange(minimum: minimum, maximum: 120, preferred: 120)
+  }
+
   var rootAnimationLayer: RootAnimationLayer? = nil
 
   /// Context describing the animation that is currently playing in this `LottieAnimationView`
@@ -1056,6 +1078,7 @@ public class LottieAnimationLayer: CALayer {
       logger: logger)
 
     mainThreadAnimationLayer.forceDisplayUpdateOnEachFrame = mainThreadRenderingEngineShouldForceDisplayUpdateOnEachFrame
+    mainThreadAnimationLayer.respectAnimationFrameRate = respectAnimationFrameRate
     return mainThreadAnimationLayer
   }
 
@@ -1102,6 +1125,11 @@ public class LottieAnimationLayer: CALayer {
     layerAnimation.fillMode = CAMediaTimingFillMode.both
     layerAnimation.repeatCount = loopMode.caAnimationConfiguration.repeatCount
     layerAnimation.autoreverses = loopMode.caAnimationConfiguration.autoreverses
+    if #available(iOS 15.0, tvOS 15.0, macOS 12.0, *) {
+      layerAnimation.preferredFrameRateRange = Self.preferredFrameRateRange(
+        for: framerate,
+        respectAnimationFrameRate: respectAnimationFrameRate)
+    }
 
     layerAnimation.isRemovedOnCompletion = false
     if timeOffset != 0 {
